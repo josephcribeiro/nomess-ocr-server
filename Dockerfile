@@ -2,20 +2,16 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# System deps for EasyOCR / OpenCV
+# Tesseract + Portuguese language pack
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgl1 \
+    tesseract-ocr \
+    tesseract-ocr-por \
+    tesseract-ocr-eng \
     libglib2.0-0 \
-    libsm6 \
-    libxext6 \
-    libxrender-dev \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-
-# Pre-download EasyOCR models so cold starts are fast
-RUN python -c "import easyocr; easyocr.Reader(['pt', 'en'], gpu=False, verbose=False)"
 
 COPY . .
 
