@@ -1,9 +1,9 @@
 import io
-import base64
+import os
+import easyocr
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from paddleocr import PaddleOCR
 from PIL import Image
 import numpy as np
 
@@ -12,11 +12,12 @@ app = FastAPI(title="OCR Server")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["POST"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
-ocr = PaddleOCR(use_angle_cls=True, lang="latin", use_gpu=False, show_log=False)
+# Initialise once at startup — loads models into memory
+reader = easyocr.Reader(["pt", "en"], gpu=False, verbose=False)
 
 
 class OCRResult(BaseModel):
@@ -38,15 +39,16 @@ async def run_ocr(image: UploadFile = File(...)):
     pil_img = Image.open(io.BytesIO(data)).convert("RGB")
     img_array = np.array(pil_img)
 
-    result = ocr.ocr(img_array, cls=True)
+    results = reader.readtext(img_array, detail=1, paragraph=False)
 
     blocks = []
     lines = []
 
-    if result and result[0]:
-        for line in result[0]:
-            box, (text, confidence) = line
-            blocks.append({"text": text, "confidence": round(float(confidence), 4)})
-            lines.append(text)
+    for (_, text, confidence) in results:
+        text = text.strip()
+        if not text:
+            continue
+        blocks.append({"text": text, "confidence": round(float(confidence), 4)})
+        lines.append(text)
 
     return OCRResult(text="\n".join(lines), blocks=blocks)

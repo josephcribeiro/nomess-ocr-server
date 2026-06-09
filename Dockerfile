@@ -2,24 +2,20 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# System deps for PaddleOCR / OpenCV
+# System deps for EasyOCR / OpenCV
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 \
     libglib2.0-0 \
     libsm6 \
     libxext6 \
     libxrender-dev \
-    wget \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Pre-download PaddleOCR models so cold starts are fast
-RUN python - <<'EOF'
-from paddleocr import PaddleOCR
-PaddleOCR(use_angle_cls=True, lang="latin", use_gpu=False, show_log=False)
-EOF
+# Pre-download EasyOCR models so cold starts are fast
+RUN python -c "import easyocr; easyocr.Reader(['pt', 'en'], gpu=False, verbose=False)"
 
 COPY . .
 
